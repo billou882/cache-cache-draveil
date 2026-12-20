@@ -10,12 +10,7 @@
   --radius: 18px;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  -webkit-tap-highlight-color: transparent;
-}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
 body {
   font-family: system-ui, -apple-system, sans-serif;
@@ -23,48 +18,32 @@ body {
   color: var(--text);
   min-height: 100dvh;
   overflow-x: hidden;
+  transition: filter 0.25s ease;
 }
+body.bw-mode { filter: grayscale(1) contrast(1.1); }
 
 .hidden { display: none !important; }
 .mt-8 { margin-top: 8px; }
 .mt-12 { margin-top: 12px; }
 .mt-16 { margin-top: 16px; }
 
-.container {
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 16px;
-}
-
-.screen {
-  display: none;
-  min-height: 100dvh;
-}
+.container { max-width: 480px; margin: 0 auto; padding: 16px; }
+.screen { display: none; min-height: 100dvh; }
 .screen.active { display: block; animation: fadeUp 0.25s ease; }
-.screen-full.active {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-}
+.screen-full.active { display: flex; flex-direction: column; height: 100dvh; }
 
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Header & Cards */
 .app-header { text-align: center; padding: 20px 0 12px; }
 .app-header h1 { font-size: 2rem; margin-top: 8px; }
 .app-header h1 span { color: var(--primary); }
 .subtitle, .muted { color: var(--muted); font-size: 0.92rem; }
 .badge-live {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.18);
-  color: #60a5fa;
-  font-size: 0.8rem;
-  font-weight: 600;
+  display: inline-block; padding: 4px 12px; border-radius: 999px;
+  background: rgba(59, 130, 246, 0.18); color: #60a5fa; font-size: 0.8rem; font-weight: 600;
 }
 
 .card {
@@ -76,32 +55,16 @@ body {
 .center-card { text-align: center; }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
-/* Inputs */
 .field-label { display: block; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .input {
-  width: 100%;
-  margin-top: 6px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #0b1220;
-  color: var(--text);
-  font-size: 1rem;
-  outline: none;
+  width: 100%; margin-top: 6px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12); background: #0b1220; color: var(--text); font-size: 1rem;
 }
-.input:focus { border-color: var(--primary); }
 .pts-input { width: 90px; text-align: center; margin-top: 0; }
 .code-input { text-align: center; letter-spacing: 0.3em; font-weight: 700; margin-top: 0; }
 
 .color-picker { display: flex; gap: 8px; }
-.color-dot {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  transition: transform 0.2s;
-}
+.color-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
 .color-dot.active { border-color: #fff; transform: scale(1.15); }
 
 .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -113,168 +76,86 @@ body {
 .config-item.full { grid-column: 1 / -1; }
 .config-item input[type="range"] { width: 100%; accent-color: var(--primary); }
 
-/* ================= EFFET 1 : L'INTERRUPTEUR ÉCRASÉ ================= */
+/* Effet 1 : Interrupteur écrasé */
 .squash-switch {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: #0b1220;
-  border-radius: 999px;
-  padding: 5px;
-  margin-top: 8px;
-  cursor: pointer;
-  user-select: none;
-  border: 1px solid rgba(255,255,255,0.1);
+  position: relative; display: grid; grid-template-columns: 1fr 1fr;
+  background: #0b1220; border-radius: 999px; padding: 5px; margin-top: 8px; cursor: pointer;
 }
 .squash-thumb {
-  position: absolute;
-  top: 5px; left: 5px; bottom: 5px;
-  width: calc(50% - 5px);
-  border-radius: 999px;
-  background: var(--primary);
+  position: absolute; top: 5px; left: 5px; bottom: 5px; width: calc(50% - 5px);
+  border-radius: 999px; background: var(--primary);
   transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.2s ease;
 }
-.squash-switch.squashing .squash-thumb {
-  width: calc(62% - 5px);
-}
-.squash-switch.mouse .squash-thumb {
-  transform: translateX(100%);
-  background: var(--success);
-}
-.squash-switch.mouse.squashing .squash-thumb {
-  transform: translateX(62%);
-}
+.squash-switch.squashing .squash-thumb { width: calc(62% - 5px); }
+.squash-switch.mouse .squash-thumb { transform: translateX(100%); background: var(--success); }
+.squash-switch.mouse.squashing .squash-thumb { transform: translateX(62%); }
 .squash-label {
-  position: relative; z-index: 1;
-  text-align: center; padding: 10px 0;
-  font-weight: 700; font-size: 0.95rem;
-  color: var(--muted); transition: color 0.2s;
+  position: relative; z-index: 1; text-align: center; padding: 10px 0;
+  font-weight: 700; font-size: 0.95rem; color: var(--muted);
 }
 .squash-label.active { color: #fff; }
 
-/* ================= EFFET 2 : MAINTENIR POUR CONFIRMER ================= */
-.btn-hold {
-  position: relative;
-  overflow: hidden;
-  background: var(--surface-2);
-  color: #fff;
-}
+/* Effet 2 : Maintenir pour confirmer */
+.btn-hold { position: relative; overflow: hidden; background: var(--surface-2); color: #fff; }
 .hold-fill {
-  position: absolute;
-  inset: 0;
-  width: 0%;
-  background: rgba(239, 68, 68, 0.85);
-  transition: width 0.15s linear;
-  pointer-events: none;
+  position: absolute; inset: 0; width: 0%;
+  background: rgba(239, 68, 68, 0.85); transition: width 0.1s linear; pointer-events: none;
 }
-.btn-hold .btn-text { position: relative; z-index: 1; }
-.hold-fill-round {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: rgba(239, 68, 68, 0.6);
-  transform: scale(0);
-  transition: transform 0.15s linear;
-  pointer-events: none;
+/* Contraste clair sur bouton rouge pour que la progression soit parfaitement visible */
+.btn-hold-contrast .hold-fill {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.52), rgba(254, 240, 138, 0.85));
+  border-right: 3px solid #fff;
 }
+.btn-hold .btn-text { position: relative; z-index: 1; text-shadow: 0 1px 4px rgba(0,0,0,0.65); }
 
-/* ================= EFFET 3 : BOUTON MAGNÉTIQUE ================= */
-.btn-magnetic {
-  will-change: transform;
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
-}
-.btn-magnetic .btn-text {
-  display: inline-block;
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
-  pointer-events: none;
-}
+/* Effet 3 : Magnétique */
+.btn-magnetic { will-change: transform; transition: transform 0.18s ease, opacity 0.2s; }
+.btn-magnetic .btn-text { display: inline-block; pointer-events: none; }
 
-/* ================= EFFET 6 : BOUTON QUI DEVIENT UNE BARRE ================= */
-.btn-morph {
-  position: relative;
-  overflow: hidden;
-  transition: height 0.25s ease, border-radius 0.25s ease, transform 0.18s ease;
-}
-.btn-progress {
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  width: 0%;
-  background: rgba(255,255,255,0.35);
-  transition: width 0.6s ease;
-}
-.btn-morph.loading {
-  height: 16px;
-  padding: 0;
-  border-radius: 999px;
-}
+/* Effet 6 : Barre */
+.btn-morph { position: relative; overflow: hidden; transition: height 0.25s ease, border-radius 0.25s ease; }
+.btn-progress { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: rgba(255,255,255,0.35); transition: width 0.5s ease; }
+.btn-morph.loading { height: 16px; padding: 0; border-radius: 999px; }
 .btn-morph.loading .btn-text { opacity: 0; }
 .btn-morph.loading .btn-progress { width: 100%; }
 
-/* Boutons standards */
 .btn {
-  width: 100%;
-  padding: 13px 16px;
-  border: none;
-  border-radius: 14px;
-  font-size: 0.98rem;
-  font-weight: 700;
-  cursor: pointer;
-  color: #fff;
+  width: 100%; padding: 13px 16px; border: none; border-radius: 14px;
+  font-size: 0.98rem; font-weight: 700; cursor: pointer; color: #fff;
 }
 .btn-primary { background: var(--primary); }
 .btn-secondary { background: var(--surface-2); width: auto; padding: 12px 18px; }
-.btn-danger { background: var(--danger); }
+.btn-danger { background: var(--danger); border: 1px solid rgba(255,255,255,0.22); }
 
 .icon-btn {
-  position: relative;
-  width: 38px; height: 38px;
-  border-radius: 50%;
-  border: 1px solid rgba(255,255,255,0.12);
-  background: var(--surface-2);
-  color: #fff; font-size: 1.1rem;
-  cursor: pointer; overflow: hidden;
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.12); background: var(--surface-2); color: #fff; cursor: pointer;
 }
-.icon-btn.danger { color: #fca5a5; }
 
-.divider {
-  display: flex; align-items: center; gap: 10px;
-  color: var(--muted); font-size: 0.85rem; margin: 16px 0;
-}
-.divider::before, .divider::after {
-  content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.1);
-}
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.85rem; margin: 16px 0; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.1); }
 .join-row { display: flex; gap: 10px; align-items: center; }
 
-/* Salle d'attente */
 .room-code { font-size: 2rem; font-weight: 800; letter-spacing: 0.2em; color: var(--primary); }
 .player-list { list-style: none; margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
-.player-item {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 12px; border-radius: 12px; background: #0b1220;
-}
+.player-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: #0b1220; }
 .player-left { display: flex; align-items: center; gap: 10px; }
 .player-dot { width: 12px; height: 12px; border-radius: 50%; }
 
-/* Jeu */
 .game-topbar {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 12px; background: var(--surface);
-  border-bottom: 1px solid rgba(255,255,255,0.08);
-  z-index: 20;
+  padding: 10px 12px; background: var(--surface); border-bottom: 1px solid rgba(255,255,255,0.08); z-index: 20;
 }
-.topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; }
-.role-badge {
-  padding: 4px 10px; border-radius: 999px;
-  background: rgba(59,130,246,0.2); font-size: 0.8rem; font-weight: 700;
-}
+.topbar-left { display: flex; align-items: center; gap: 8px; }
+.role-badge { padding: 4px 10px; border-radius: 999px; background: rgba(59,130,246,0.2); font-size: 0.8rem; font-weight: 700; }
 .phase-label { font-size: 0.85rem; color: var(--muted); }
 .game-timer { font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 
-.ooz-banner {
-  background: var(--danger); color: #fff;
-  text-align: center; padding: 8px 12px;
-  font-size: 0.88rem; font-weight: 700; z-index: 20;
+.vote-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: #f59e0b; color: #0f172a; padding: 8px 12px; font-weight: 700; font-size: 0.88rem; z-index: 20;
 }
+.btn-mini { border: none; border-radius: 8px; padding: 6px 10px; background: #0f172a; color: #fff; font-weight: 700; cursor: pointer; }
 
 .game-content { position: relative; flex: 1; overflow: hidden; }
 .tab-panel { position: absolute; inset: 0; display: none; }
@@ -284,113 +165,50 @@ body {
 
 .fab-recenter {
   position: absolute; right: 16px; bottom: 20px; z-index: 10;
-  width: 50px; height: 50px; border-radius: 50%;
-  border: none; background: var(--surface); color: #fff;
-  font-size: 1.3rem; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-  cursor: pointer;
+  width: 50px; height: 50px; border-radius: 50%; border: none;
+  background: var(--surface); color: #fff; font-size: 1.3rem; cursor: pointer;
 }
 
-/* ================= EFFET 5 : CHARGEMENT QUI PASSE LE RELAIS ================= */
-.relay-overlay {
-  position: absolute; inset: 0; z-index: 15;
-  background: rgba(15, 23, 42, 0.72);
-  overflow: hidden; pointer-events: none;
-  transition: opacity 0.4s ease;
-}
-.relay-shimmer {
-  position: absolute; inset: 0;
-  background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,0.22) 50%, transparent 80%);
-  transform: translateX(-100%);
-  animation: relaySweep 0.75s ease forwards;
-}
-@keyframes relaySweep {
-  to { transform: translateX(100%); }
-}
+.relay-overlay { position: absolute; inset: 0; z-index: 15; background: rgba(15, 23, 42, 0.72); overflow: hidden; pointer-events: none; }
+.relay-shimmer { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,0.22) 50%, transparent 80%); animation: relaySweep 0.75s ease forwards; }
+@keyframes relaySweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
-/* Overlay temps de cachette */
-.hiding-overlay {
-  position: fixed; inset: 0; z-index: 50;
-  background: rgba(15, 23, 42, 0.9);
-  display: flex; align-items: center; justify-content: center; padding: 20px;
-}
-.hiding-card {
-  background: var(--surface); padding: 28px; border-radius: 22px;
-  text-align: center; max-width: 340px; width: 100%;
-}
+.hiding-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(15, 23, 42, 0.9); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.hiding-card { background: var(--surface); padding: 28px; border-radius: 22px; text-align: center; max-width: 340px; width: 100%; }
 .big-emoji { font-size: 3rem; }
 .countdown-big { font-size: 3rem; font-weight: 800; color: var(--primary); margin-top: 12px; }
 
-/* ================= EFFET 4 : L'ONGLET GLISSANT ================= */
-.bottom-nav {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  background: var(--surface);
-  border-top: 1px solid rgba(255,255,255,0.08);
-  padding: 6px;
-  z-index: 20;
-}
+/* Effet 4 : Onglet glissant */
+.bottom-nav { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); padding: 6px; z-index: 20; }
 .nav-indicator {
-  position: absolute;
-  top: 6px; bottom: 6px; left: 6px;
-  width: calc((100% - 12px) / 3);
-  border-radius: 14px;
-  background: rgba(59, 130, 246, 0.22);
-  border: 1px solid rgba(59, 130, 246, 0.45);
-  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
-  pointer-events: none;
+  position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 3);
+  border-radius: 14px; background: rgba(59, 130, 246, 0.22); border: 1px solid rgba(59, 130, 246, 0.45);
+  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1); pointer-events: none;
 }
-.nav-tab {
-  position: relative; z-index: 1;
-  background: transparent; border: none; color: var(--muted);
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 8px 0; font-size: 1.15rem; cursor: pointer;
-}
-.nav-tab small { font-size: 0.72rem; font-weight: 600; }
+.nav-tab { position: relative; z-index: 1; background: transparent; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; cursor: pointer; }
 .nav-tab.active { color: #fff; }
 
-/* ================= EFFET 7 : LE MENU QUI SAIT D'OÙ IL VIENT ================= */
+/* Effet 7 : Menu ancré */
 .origin-menu {
-  position: fixed;
-  z-index: 100;
-  min-width: 210px;
-  background: #1e293b;
-  border: 1px solid rgba(255,255,255,0.14);
-  border-radius: 14px;
-  padding: 6px;
-  box-shadow: 0 18px 40px rgba(0,0,0,0.45);
-  transform-origin: top right;
-  animation: popFromOrigin 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  position: fixed; z-index: 100; min-width: 225px; background: #1e293b;
+  border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 6px;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.45); transform-origin: top right;
+  animation: popFromOrigin 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-@keyframes popFromOrigin {
-  from { opacity: 0; transform: scale(0.35); }
-  to { opacity: 1; transform: scale(1); }
-}
-.origin-menu-item {
-  width: 100%; text-align: left;
-  background: transparent; border: none; color: var(--text);
-  padding: 10px 12px; border-radius: 10px;
-  font-size: 0.9rem; cursor: pointer;
-}
+@keyframes popFromOrigin { from { opacity: 0; transform: scale(0.35); } to { opacity: 1; transform: scale(1); } }
+.origin-menu-item { width: 100%; text-align: left; background: transparent; border: none; color: var(--text); padding: 10px 12px; border-radius: 10px; font-size: 0.9rem; cursor: pointer; }
 .origin-menu-item:hover { background: rgba(255,255,255,0.08); }
 .origin-menu-item.danger { color: #fca5a5; }
 
-/* Défis, révision, fin */
 .challenge-list, .review-gallery, .scores-list { display: flex; flex-direction: column; gap: 10px; }
-.challenge-item, .review-item, .score-row {
-  background: #0b1220; border-radius: 12px; padding: 12px;
-}
-.review-item img { width: 100%; border-radius: 10px; margin-top: 8px; }
+.challenge-item, .review-item, .score-row { background: #0b1220; border-radius: 12px; padding: 12px; }
 .stat-box { background: #0b1220; border-radius: 14px; padding: 14px; }
 .survival-time { font-size: 2rem; font-weight: 800; color: var(--success); }
 
-/* Toast & erreurs */
 .error-msg { color: #fca5a5; font-size: 0.85rem; margin-top: 10px; }
 .toast {
   position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-80px);
-  background: #0b1220; color: #fff; padding: 10px 18px;
-  border-radius: 999px; border: 1px solid rgba(255,255,255,0.15);
-  font-size: 0.88rem; font-weight: 600; z-index: 200;
-  transition: transform 0.25s ease;
+  background: #0b1220; color: #fff; padding: 10px 18px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.15); font-size: 0.88rem; font-weight: 600; z-index: 200; transition: transform 0.25s ease;
 }
 .toast.show { transform: translateX(-50%) translateY(0); }
