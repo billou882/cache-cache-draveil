@@ -1,10 +1,10 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getDatabase, ref, set, get, update, onValue, push,
-  onDisconnect, runTransaction, remove
+  onDisconnect, remove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {
-  getStorage, ref as storageRef, uploadBytes, getDownloadURL
+  getStorage
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 
 const firebaseConfig = {
@@ -21,35 +21,35 @@ export const app = initializeApp(firebaseConfig);
 export const db = getDatabase(app);
 export const storage = getStorage(app);
 
-// ---------------- ÉTAT GLOBAL ----------------
 const state = {
   playerId: "p_" + Math.random().toString(36).slice(2, 9),
   name: "",
   color: "#ef4444",
   role: "cat",
   roomCode: null,
-  ready: false,
-  oozSimulated: false,
+  players: {},
+  gameStarted: false,
   timerSec: 180,
   timerHandle: null,
   map: null,
-  marker: null,
-  circle: null,
-  coords: [48.6854, 2.4086], // Draveil
+  playerMarkers: {},
+  catCircle: null,
+  coords: [48.6854, 2.4086],
   challenges: [],
-  photos: []
+  photos: [],
+  menuTrigger: null,
+  bwMode: false
 };
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
-// ---------------- UTILITAIRES ----------------
 function showToast(msg) {
   const t = $("#toast");
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+  t._timer = setTimeout(() => t.classList.remove("show"), 2800);
 }
 
 function showScreen(id) {
@@ -64,65 +64,51 @@ function formatTime(sec) {
   return `${m}:${s}`;
 }
 
-// ---------------- EFFET 1 : INTERRUPTEUR ÉCRASÉ ----------------
+// Effet 1 : Interrupteur écrasé
 const roleSwitch = $("#role-switch");
 roleSwitch.addEventListener("click", () => {
   state.role = state.role === "cat" ? "mouse" : "cat";
   roleSwitch.classList.add("squashing");
   roleSwitch.classList.toggle("mouse", state.role === "mouse");
   roleSwitch.setAttribute("aria-checked", String(state.role === "mouse"));
-  $$("#role-switch .squash-label").forEach((lbl) => {
-    lbl.classList.toggle("active", lbl.dataset.role === state.role);
-  });
+  $$("#role-switch .squash-label").forEach((lbl) => lbl.classList.toggle("active", lbl.dataset.role === state.role));
   setTimeout(() => roleSwitch.classList.remove("squashing"), 220);
 });
 
-// ---------------- EFFET 2 : MAINTENIR POUR CONFIRMER ----------------
-function bindHoldButton(el, durationMs, onConfirm, isRound = false) {
+// Effet 2 : Maintenir pour confirmer
+function bindHoldButton(el, durationMs, onConfirm) {
   let timer = null;
   let start = 0;
-  const fill = el.querySelector(isRound ? ".hold-fill-round" : ".hold-fill");
-
+  const fill = el.querySelector(".hold-fill");
   const cancel = () => {
     clearInterval(timer);
     timer = null;
-    if (fill) {
-      if (isRound) fill.style.transform = "scale(0)";
-      else fill.style.width = "0%";
-    }
+    if (fill) fill.style.width = "0%";
   };
-
   const begin = (e) => {
     e.preventDefault();
     start = Date.now();
     timer = setInterval(() => {
       const pct = Math.min(1, (Date.now() - start) / durationMs);
-      if (fill) {
-        if (isRound) fill.style.transform = `scale(${pct})`;
-        else fill.style.width = `${pct * 100}%`;
-      }
-      if (pct >= 1) {
-        cancel();
-        onConfirm();
-      }
-    }, 25);
+      if (fill) fill.style.width = `${pct * 100}%`;
+      if (pct >= 1) { cancel(); onConfirm(); }
+    }, 20);
   };
-
   el.addEventListener("pointerdown", begin);
   el.addEventListener("pointerup", cancel);
   el.addEventListener("pointerleave", cancel);
   el.addEventListener("pointercancel", cancel);
 }
 
-// ---------------- EFFET 3 : BOUTON MAGNÉTIQUE ----------------
+// Effet 3 : Magnétique
 $$(".btn-magnetic").forEach((btn) => {
   const txt = btn.querySelector(".btn-text");
   btn.addEventListener("pointermove", (e) => {
     const r = btn.getBoundingClientRect();
-    const x = (e.clientX - r.left - r.width / 2) * 0.22;
-    const y = (e.clientY - r.top - r.height / 2) * 0.22;
+    const x = (e.clientX - r.left - r.width / 2) * 0.2;
+    const y = (e.clientY - r.top - r.height / 2) * 0.2;
     btn.style.transform = `translate(${x}px, ${y}px)`;
-    if (txt) txt.style.transform = `translate(${x * 0.4}px, ${y * 0.4}px)`;
+    if (txt) txt.style.transform = `translate(${x * 0.35}px, ${y * 0.35}px)`;
   });
   btn.addEventListener("pointerleave", () => {
     btn.style.transform = "";
@@ -130,7 +116,7 @@ $$(".btn-magnetic").forEach((btn) => {
   });
 });
 
-// ---------------- EFFET 6 : BOUTON QUI DEVIENT UNE BARRE ----------------
+// Effet 6 : Barre
 function morphButton(btn, action) {
   btn.classList.add("loading");
   btn.disabled = true;
@@ -138,44 +124,62 @@ function morphButton(btn, action) {
     await action();
     btn.classList.remove("loading");
     btn.disabled = false;
-  }, 650);
+  }, 550);
 }
 
-// ---------------- EFFET 7 : MENU QUI SAIT D'OÙ IL VIENT ----------------
+// Effet 7 : Menu toggle réel
 const originMenu = $("#origin-menu");
-function openOriginMenu(trigger) {
+function toggleOriginMenu(trigger) {
+  const isSameOpen = !originMenu.classList.contains("hidden") && state.menuTrigger === trigger;
+  if (isSameOpen) {
+    originMenu.classList.add("hidden");
+    state.menuTrigger = null;
+    return;
+  }
   const r = trigger.getBoundingClientRect();
   originMenu.style.top = `${r.bottom + 8}px`;
-  originMenu.style.left = `${Math.max(12, r.right - 210)}px`;
+  originMenu.style.left = `${Math.max(12, r.right - 225)}px`;
   originMenu.classList.remove("hidden");
+  state.menuTrigger = trigger;
 }
-$("#btn-wait-menu").addEventListener("click", (e) => {
-  e.stopPropagation();
-  openOriginMenu(e.currentTarget);
+
+$("#btn-wait-menu").addEventListener("click", (e) => { e.stopPropagation(); toggleOriginMenu(e.currentTarget); });
+$("#btn-game-menu").addEventListener("click", (e) => { e.stopPropagation(); toggleOriginMenu(e.currentTarget); });
+document.addEventListener("click", (e) => {
+  if (!originMenu.contains(e.target)) {
+    originMenu.classList.add("hidden");
+    state.menuTrigger = null;
+  }
 });
-$("#btn-game-menu").addEventListener("click", (e) => {
-  e.stopPropagation();
-  openOriginMenu(e.currentTarget);
-});
-document.addEventListener("click", () => originMenu.classList.add("hidden"));
 
 $("#menu-copy-code").addEventListener("click", () => {
   if (!state.roomCode) return;
   navigator.clipboard?.writeText(state.roomCode);
-  showToast(`Code ${state.roomCode} copié !`);
-});
-$("#menu-toggle-gps").addEventListener("click", () => {
-  state.oozSimulated = !state.oozSimulated;
-  $("#ooz-banner").classList.toggle("hidden", !state.oozSimulated);
-  showToast(state.oozSimulated ? "Hors zone simulée" : "Retour dans la zone");
-});
-$("#menu-force-end").addEventListener("click", () => {
-  clearInterval(state.timerHandle);
-  renderReview();
-  showScreen("screen-review");
+  showToast(`Code ${state.roomCode} copié`);
+  originMenu.classList.add("hidden");
 });
 
-// ---------------- CONFIGURATION ACCUEIL ----------------
+$("#menu-bw").addEventListener("click", () => {
+  state.bwMode = !state.bwMode;
+  document.body.classList.toggle("bw-mode", state.bwMode);
+  showToast(state.bwMode ? "Mode noir et blanc activé" : "Couleurs rétablies");
+  originMenu.classList.add("hidden");
+});
+
+$("#menu-request-leave").addEventListener("click", async () => {
+  originMenu.classList.add("hidden");
+  if (!state.roomCode) return;
+  await update(ref(db, `rooms/${state.roomCode}/leaveVotes`), { [state.playerId]: true });
+  showToast("Demande de départ envoyée à l'autre joueur");
+});
+
+$("#menu-force-end").addEventListener("click", async () => {
+  originMenu.classList.add("hidden");
+  if (!state.roomCode) return;
+  await update(ref(db, `rooms/${state.roomCode}`), { status: "review" });
+});
+
+// Accueil
 $$("#color-picker .color-dot").forEach((dot) => {
   dot.addEventListener("click", () => {
     $$("#color-picker .color-dot").forEach((d) => d.classList.remove("active"));
@@ -183,10 +187,7 @@ $$("#color-picker .color-dot").forEach((dot) => {
     state.color = dot.dataset.color;
   });
 });
-
-$("#cfg-step").addEventListener("input", (e) => {
-  $("#cfg-step-val").textContent = `${e.target.value} m`;
-});
+$("#cfg-step").addEventListener("input", (e) => { $("#cfg-step-val").textContent = `${e.target.value} m`; });
 
 function validateName() {
   const val = $("#input-name").value.trim();
@@ -201,64 +202,141 @@ function validateName() {
   return true;
 }
 
-// ---------------- CRÉER / REJOINDRE SALON ----------------
+// Création & rejointe Firebase
 $("#btn-create").addEventListener("click", () => {
   if (!validateName()) return;
   morphButton($("#btn-create"), async () => {
-    state.roomCode = String(Math.floor(1000 + Math.random() * 9000));
+    const code = String(Math.floor(1000 + Math.random() * 9000));
     const roomData = {
       config: {
-        hideMin: Number($("#cfg-hide").value),
-        intervalMin: Number($("#cfg-interval").value),
-        stepM: Number($("#cfg-step").value)
+        hideMin: Number($("#cfg-hide").value) || 3,
+        intervalMin: Number($("#cfg-interval").value) || 5,
+        stepM: Number($("#cfg-step").value) || 50
       },
       players: {
         [state.playerId]: {
-          name: state.name, color: state.color, role: state.role, ready: false, score: 0
+          name: state.name, color: state.color, role: state.role,
+          ready: false, score: 0, lat: state.coords[0], lng: state.coords[1]
         }
       },
       status: "waiting"
     };
     try {
-      await set(ref(db, `rooms/${state.roomCode}`), roomData);
-      listenRoom(state.roomCode);
-    } catch {
-      showToast("Mode local actif (Firebase indisponible)");
-      renderPlayers(roomData.players);
+      await set(ref(db, `rooms/${code}`), roomData);
+      state.roomCode = code;
+      attachDisconnect(code);
+      listenRoom(code);
+      $("#wait-code").textContent = code;
+      showScreen("screen-wait");
+    } catch (err) {
+      showToast(`Erreur Firebase : ${err.message}`);
     }
-    $("#wait-code").textContent = state.roomCode;
-    showScreen("screen-wait");
   });
 });
 
 $("#btn-join").addEventListener("click", async () => {
   if (!validateName()) return;
   const code = $("#input-code").value.trim();
-  if (!/^\d{4}$/.test(code)) {
-    showToast("Saisis un code à 4 chiffres.");
-    return;
-  }
-  state.roomCode = code;
+  if (!/^\d{4}$/.test(code)) return showToast("Code à 4 chiffres requis.");
+
   try {
+    const snap = await get(ref(db, `rooms/${code}`));
+    if (!snap.exists()) return showToast("Salon introuvable.");
+    state.roomCode = code;
     await update(ref(db, `rooms/${code}/players/${state.playerId}`), {
-      name: state.name, color: state.color, role: state.role, ready: false, score: 0
+      name: state.name, color: state.color, role: state.role,
+      ready: false, score: 0, lat: state.coords[0], lng: state.coords[1]
     });
+    attachDisconnect(code);
     listenRoom(code);
-  } catch {
-    renderPlayers({ [state.playerId]: { name: state.name, color: state.color, role: state.role, ready: false } });
+    $("#wait-code").textContent = code;
+    showScreen("screen-wait");
+  } catch (err) {
+    showToast(`Erreur Firebase : ${err.message}`);
   }
-  $("#wait-code").textContent = code;
-  showScreen("screen-wait");
 });
+
+function attachDisconnect(code) {
+  onDisconnect(ref(db, `rooms/${code}/players/${state.playerId}`)).remove();
+}
 
 function listenRoom(code) {
   onValue(ref(db, `rooms/${code}/players`), (snap) => {
-    renderPlayers(snap.val() || {});
+    state.players = snap.val() || {};
+    renderPlayers(state.players);
+    syncMapPlayers();
+
+    // Démarrage uniquement quand tous les joueurs (min 2) sont prêts
+    const list = Object.values(state.players);
+    const allReady = list.length >= 2 && list.every((p) => p.ready);
+    $("#wait-status").textContent = allReady
+      ? "Tous les joueurs sont prêts !"
+      : `Prêts : ${list.filter((p) => p.ready).length}/${list.length} (2 joueurs min.)`;
+
+    if (allReady && !state.gameStarted) {
+      update(ref(db, `rooms/${code}`), { status: "playing" });
+    }
   });
+
+  onValue(ref(db, `rooms/${code}/status`), (snap) => {
+    const status = snap.val();
+    if (status === "playing" && !state.gameStarted) startGame();
+    if (status === "review") {
+      clearInterval(state.timerHandle);
+      renderReview();
+      showScreen("screen-review");
+    }
+    if (status === "ended") {
+      clearInterval(state.timerHandle);
+      showEndScreen();
+    }
+  });
+
   onValue(ref(db, `rooms/${code}/challenges`), (snap) => {
-    const val = snap.val() || {};
-    state.challenges = Object.values(val);
+    state.challenges = Object.values(snap.val() || {});
     renderChallenges();
+  });
+
+  // Confirmation de capture à 2
+  onValue(ref(db, `rooms/${code}/capture`), (snap) => {
+    const cap = snap.val();
+    const box = $("#capture-confirm-box");
+    if (!cap || cap.confirmed) {
+      box.classList.add("hidden");
+      if (cap?.confirmed) update(ref(db, `rooms/${code}`), { status: "review" });
+      return;
+    }
+    box.classList.remove("hidden");
+    $("#capture-status-msg").textContent =
+      cap.by === state.playerId
+        ? "En attente de la confirmation de l'autre joueur…"
+        : "L'autre joueur a déclaré une capture. Confirme pour terminer.";
+  });
+
+  // Vote pour quitter à 2
+  onValue(ref(db, `rooms/${code}/leaveVotes`), async (snap) => {
+    const votes = snap.val() || {};
+    const ids = Object.keys(votes);
+    const banner = $("#leave-vote-banner");
+    const playerIds = Object.keys(state.players);
+
+    if (!ids.length) {
+      banner.classList.add("hidden");
+      return;
+    }
+    banner.classList.remove("hidden");
+    const alreadyVoted = Boolean(votes[state.playerId]);
+    $("#btn-accept-leave").classList.toggle("hidden", alreadyVoted);
+    $("#leave-vote-text").textContent = `Accord départ : ${ids.length}/${Math.max(2, playerIds.length)}`;
+
+    if (playerIds.length >= 2 && playerIds.every((id) => votes[id])) {
+      await remove(ref(db, `rooms/${code}/leaveVotes`));
+      clearInterval(state.timerHandle);
+      state.gameStarted = false;
+      state.roomCode = null;
+      showScreen("screen-home");
+      showToast("Départ accepté par les deux joueurs.");
+    }
   });
 }
 
@@ -280,40 +358,37 @@ function renderPlayers(players) {
   });
 }
 
-// ---------------- SALLE D'ATTENTE ----------------
 $("#btn-ready").addEventListener("click", () => {
-  state.ready = true;
   morphButton($("#btn-ready"), async () => {
-    try {
-      await update(ref(db, `rooms/${state.roomCode}/players/${state.playerId}`), { ready: true });
-    } catch {}
-    startGame();
+    await update(ref(db, `rooms/${state.roomCode}/players/${state.playerId}`), { ready: true });
+    showToast("Tu es marqué comme prêt !");
   });
 });
 
-bindHoldButton($("#btn-wait-leave"), 1000, () => {
-  state.roomCode = null;
-  showScreen("screen-home");
-  showToast("Tu as quitté le salon.");
+$("#btn-accept-leave").addEventListener("click", async () => {
+  if (!state.roomCode) return;
+  await update(ref(db, `rooms/${state.roomCode}/leaveVotes`), { [state.playerId]: true });
 });
 
-bindHoldButton($("#btn-game-leave"), 1000, () => {
-  clearInterval(state.timerHandle);
+bindHoldButton($("#btn-wait-leave"), 1000, async () => {
+  if (state.roomCode) await remove(ref(db, `rooms/${state.roomCode}/players/${state.playerId}`));
+  state.roomCode = null;
   showScreen("screen-home");
-  showToast("Partie quittée.");
-}, true);
+});
 
-// ---------------- JEU & CARTE LEAFLET ----------------
+// Jeu
 function startGame() {
-  state.timerSec = Number($("#cfg-hide").value) * 60;
+  state.gameStarted = true;
+  state.timerSec = (Number($("#cfg-hide").value) || 3) * 60;
   $("#game-role-badge").textContent = state.role === "cat" ? "🐱 Chat" : "🐭 Souris";
   $("#cat-challenge-form").classList.toggle("hidden", state.role !== "cat");
   $("#capture-btn-text").textContent =
-    state.role === "cat" ? "Maintenir pour déclarer la capture" : "Signaler ma capture";
-  $("#capture-confirm-box").classList.toggle("hidden", state.role === "cat");
+    state.role === "cat" ? "Maintenir pour déclarer la capture" : "Maintenir pour signaler ma capture";
 
   showScreen("screen-game");
   if (state.role === "cat") $("#hiding-overlay").classList.remove("hidden");
+
+  startGeoWatch();
 
   clearInterval(state.timerHandle);
   state.timerHandle = setInterval(() => {
@@ -328,8 +403,25 @@ function startGame() {
   }, 1000);
 }
 
+function startGeoWatch() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(
+    async (pos) => {
+      state.coords = [pos.coords.latitude, pos.coords.longitude];
+      if (state.roomCode) {
+        await update(ref(db, `rooms/${state.roomCode}/players/${state.playerId}`), {
+          lat: state.coords[0],
+          lng: state.coords[1]
+        });
+      }
+      syncMapPlayers();
+    },
+    () => {},
+    { enableHighAccuracy: true, maximumAge: 3000 }
+  );
+}
+
 function initMap() {
-  // Effet 5 : Chargement qui passe le relais
   const relay = $("#map-relay");
   relay.classList.remove("hidden");
   setTimeout(() => relay.classList.add("hidden"), 750);
@@ -344,20 +436,43 @@ function initMap() {
     attribution: "&copy; OpenStreetMap"
   }).addTo(state.map);
 
-  state.circle = L.circle(state.coords, {
-    radius: 350, color: "#3b82f6", fillOpacity: 0.1
-  }).addTo(state.map);
+  // Cercle GPS UNIQUEMENT visible par le Chat, suit sa position et prend sa couleur
+  if (state.role === "cat") {
+    state.catCircle = L.circle(state.coords, {
+      radius: 350,
+      color: state.color,
+      fillColor: state.color,
+      fillOpacity: 0.14
+    }).addTo(state.map);
+  }
+  syncMapPlayers();
+}
 
-  state.marker = L.circleMarker(state.coords, {
-    radius: 10, color: "#fff", weight: 2, fillColor: state.color, fillOpacity: 1
-  }).addTo(state.map);
+function syncMapPlayers() {
+  if (!state.map) return;
+  Object.entries(state.players).forEach(([id, p]) => {
+    if (typeof p.lat !== "number" || typeof p.lng !== "number") return;
+    const latlng = [p.lat, p.lng];
+    if (!state.playerMarkers[id]) {
+      state.playerMarkers[id] = L.circleMarker(latlng, {
+        radius: 10, color: "#fff", weight: 2, fillColor: p.color, fillOpacity: 1
+      }).addTo(state.map).bindTooltip(p.name);
+    } else {
+      state.playerMarkers[id].setLatLng(latlng);
+      state.playerMarkers[id].setStyle({ fillColor: p.color });
+    }
+    if (id === state.playerId && state.role === "cat" && state.catCircle) {
+      state.catCircle.setLatLng(latlng);
+      state.catCircle.setStyle({ color: p.color, fillColor: p.color });
+    }
+  });
 }
 
 $("#btn-recenter").addEventListener("click", () => {
   if (state.map) state.map.setView(state.coords, 16, { animate: true });
 });
 
-// ---------------- EFFET 4 : ONGLET GLISSANT ----------------
+// Effet 4 : Onglet glissant
 const navTabs = $$(".nav-tab");
 const navIndicator = $("#nav-indicator");
 navTabs.forEach((tab, idx) => {
@@ -367,25 +482,19 @@ navTabs.forEach((tab, idx) => {
     navIndicator.style.transform = `translateX(${idx * 100}%)`;
     $$(".tab-panel").forEach((p) => p.classList.remove("active"));
     $(`#${tab.dataset.tab}`).classList.add("active");
-    if (tab.dataset.tab === "tab-map" && state.map) {
-      setTimeout(() => state.map.invalidateSize(), 100);
-    }
+    if (tab.dataset.tab === "tab-map" && state.map) setTimeout(() => state.map.invalidateSize(), 100);
   });
 });
 
-// ---------------- DÉFIS ----------------
+// Défis
 $("#btn-send-challenge").addEventListener("click", () => {
   const text = $("#challenge-text").value.trim();
   const pts = Number($("#challenge-pts").value) || 10;
   if (!text) return showToast("Écris un défi avant d'envoyer.");
   morphButton($("#btn-send-challenge"), async () => {
     const item = { text, pts, createdAt: Date.now() };
-    state.challenges.unshift(item);
-    try {
-      await push(ref(db, `rooms/${state.roomCode}/challenges`), item);
-    } catch {}
+    await push(ref(db, `rooms/${state.roomCode}/challenges`), item);
     $("#challenge-text").value = "";
-    renderChallenges();
     showToast("Défi envoyé !");
   });
 });
@@ -401,21 +510,19 @@ function renderChallenges() {
     .join("");
 }
 
-// ---------------- CAPTURE ----------------
-bindHoldButton($("#btn-capture-action"), 1200, () => {
-  clearInterval(state.timerHandle);
-  showToast("Capture déclarée !");
-  renderReview();
-  showScreen("screen-review");
+// Capture avec confirmation de l'autre joueur
+bindHoldButton($("#btn-capture-action"), 1200, async () => {
+  if (!state.roomCode) return;
+  await set(ref(db, `rooms/${state.roomCode}/capture`), { by: state.playerId, confirmed: false });
+  showToast("Déclaration envoyée, en attente de confirmation.");
 });
 
-$("#btn-confirm-capture").addEventListener("click", () => {
-  clearInterval(state.timerHandle);
-  renderReview();
-  showScreen("screen-review");
+$("#btn-confirm-capture").addEventListener("click", async () => {
+  if (!state.roomCode) return;
+  await update(ref(db, `rooms/${state.roomCode}/capture`), { confirmed: true });
 });
 
-// ---------------- RÉVISION & FIN ----------------
+// Révision & Fin
 function renderReview() {
   const gal = $("#review-gallery");
   if (!state.photos.length) {
@@ -429,12 +536,21 @@ function renderReview() {
 
 $("#btn-show-results").addEventListener("click", () => {
   morphButton($("#btn-show-results"), async () => {
-    $("#end-survival").textContent = formatTime(state.timerSec);
-    $("#end-scores").innerHTML = `<div class="score-row row-between"><strong>${state.name}</strong><span>${state.challenges.length * 10} pts</span></div>`;
-    showScreen("screen-end");
+    await update(ref(db, `rooms/${state.roomCode}`), { status: "ended" });
   });
 });
 
+function showEndScreen() {
+  $("#end-survival").textContent = formatTime(state.timerSec);
+  const scores = Object.values(state.players)
+    .map((p) => `<div class="score-row row-between"><strong>${p.name}</strong><span>${p.score || 0} pts</span></div>`)
+    .join("");
+  $("#end-scores").innerHTML = scores || `<div class="score-row">Aucun score</div>`;
+  showScreen("screen-end");
+}
+
 $("#btn-back-home").addEventListener("click", () => {
+  state.gameStarted = false;
+  state.roomCode = null;
   showScreen("screen-home");
 });
