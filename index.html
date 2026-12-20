@@ -1,200 +1,276 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Cache-Cache GPS</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cache-Cache Draveil</title>
+  <!-- Leaflet 1.9.4 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Styles -->
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Toast notification -->
+  <div id="toast" class="toast" aria-live="polite"></div>
 
-  <div id="toast" class="toast"></div>
+  <!-- Menu contextuel (Effet 7 : le menu qui sait d'où il vient) -->
+  <div id="origin-menu" class="origin-menu hidden" role="menu">
+    <button class="origin-menu-item" id="menu-copy-code">📋 Copier le code</button>
+    <button class="origin-menu-item" id="menu-toggle-gps">📡 Simuler hors zone GPS</button>
+    <button class="origin-menu-item danger" id="menu-force-end">🏁 Terminer la partie</button>
+  </div>
 
-  <!-- ÉCRAN ACCUEIL -->
-  <div id="screen-home" class="screen active">
-    <div class="card">
-      <div class="app-header">
-        <div class="logo-badge">🐱 <span>VS</span> 🐭</div>
-        <h2>Cache-Cache GPS</h2>
-        <p class="sub-title">Traque ou dissimule-toi en temps réel</p>
-      </div>
+  <!-- ================= ÉCRAN 1 : ACCUEIL (#screen-home) ================= -->
+  <section id="screen-home" class="screen active">
+    <div class="container">
+      <header class="app-header">
+        <div class="badge-live">Draveil • Temps réel</div>
+        <h1>Cache-Cache <span>GPS</span></h1>
+        <p class="subtitle">Crée ou rejoins un salon pour lancer la traque.</p>
+      </header>
 
-      <div id="home-err" class="err-msg"></div>
+      <div class="card">
+        <label class="field-label" for="input-name">Ton pseudo (max. 15)</label>
+        <input id="input-name" class="input" type="text" maxlength="15" placeholder="Ex : Léo, Maya..." />
 
-      <div class="form-group">
-        <label>Mon pseudo</label>
-        <input type="text" id="in-pseudo" placeholder="Ton nom de joueur" maxlength="15" autocomplete="off">
-      </div>
+        <div class="row-between mt-16">
+          <span class="field-label">Couleur du marqueur</span>
+          <div class="color-picker" id="color-picker">
+            <button class="color-dot active" data-color="#ef4444" style="background:#ef4444"></button>
+            <button class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
+            <button class="color-dot" data-color="#10b981" style="background:#10b981"></button>
+            <button class="color-dot" data-color="#f59e0b" style="background:#f59e0b"></button>
+            <button class="color-dot" data-color="#a855f7" style="background:#a855f7"></button>
+          </div>
+        </div>
 
-      <div class="form-group">
-        <label>Couleur du Marqueur</label>
-        <div id="swatches" class="swatches"></div>
-      </div>
+        <!-- Effet 1 : L'interrupteur écrasé (Chat / Souris) -->
+        <div class="mt-16">
+          <span class="field-label">Choisis ton rôle</span>
+          <div class="squash-switch" id="role-switch" role="switch" aria-checked="false">
+            <div class="squash-thumb" id="role-thumb"></div>
+            <span class="squash-label active" data-role="cat">Chat 🐱</span>
+            <span class="squash-label" data-role="mouse">Souris 🐭</span>
+          </div>
+        </div>
 
-      <div class="form-group">
-        <label>Sélectionne ton rôle</label>
-        <div class="role-selector">
-          <button type="button" id="role-chat" class="btn-role">
-            <span class="role-icon">🐱</span>
-            <span class="role-name">Chat</span>
+        <!-- Configuration de partie -->
+        <div class="config-grid mt-16">
+          <div class="config-item">
+            <label for="cfg-hide">Cachette (min)</label>
+            <input id="cfg-hide" type="number" min="1" max="30" value="3" />
+          </div>
+          <div class="config-item">
+            <label for="cfg-interval">Intervalle cercle (min)</label>
+            <input id="cfg-interval" type="number" min="1" max="30" value="5" />
+          </div>
+          <div class="config-item full">
+            <label for="cfg-step">Pas du cercle : <strong id="cfg-step-val">50 m</strong></label>
+            <input id="cfg-step" type="range" min="10" max="200" step="10" value="50" />
+          </div>
+        </div>
+
+        <p id="home-error" class="error-msg hidden"></p>
+
+        <!-- Effet 3 : Le bouton magnétique + Effet 6 : Bouton qui devient une barre -->
+        <button id="btn-create" class="btn btn-primary btn-magnetic btn-morph mt-16">
+          <span class="btn-text">Créer un salon</span>
+          <span class="btn-progress"></span>
+        </button>
+
+        <div class="divider"><span>ou rejoindre</span></div>
+
+        <div class="join-row">
+          <input id="input-code" class="input code-input" type="text" inputmode="numeric" maxlength="4" placeholder="1234" />
+          <button id="btn-join" class="btn btn-secondary btn-magnetic">
+            <span class="btn-text">Rejoindre</span>
           </button>
-          <button type="button" id="role-mouse" class="btn-role">
-            <span class="role-icon">🐭</span>
-            <span class="role-name">Souris</span>
-          </button>
         </div>
       </div>
+    </div>
+  </section>
 
-      <div id="create-block" class="create-block" style="display:none;">
-        <hr class="separator">
-        
-        <div class="settings-grid">
-          <div class="form-group">
-            <label>Cachette (min)</label>
-            <input type="tel" id="in-hide-min" value="5" min="1" max="30" inputmode="numeric" pattern="[0-9]*">
+  <!-- ================= ÉCRAN 2 : SALLE D'ATTENTE (#screen-wait) ================= -->
+  <section id="screen-wait" class="screen">
+    <div class="container">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <span class="field-label">Code du salon</span>
+            <div id="wait-code" class="room-code">----</div>
           </div>
-          <div class="form-group">
-            <label>Cercle (min)</label>
-            <input type="tel" id="in-circle-interval" value="5" min="1" max="30" inputmode="numeric" pattern="[0-9]*">
+          <button id="btn-wait-menu" class="icon-btn" title="Options">⋯</button>
+        </div>
+
+        <div class="mt-16">
+          <span class="field-label">Joueurs connectés</span>
+          <ul id="player-list" class="player-list"></ul>
+        </div>
+
+        <!-- Effet 6 : Bouton qui devient une barre -->
+        <button id="btn-ready" class="btn btn-primary btn-magnetic btn-morph mt-16">
+          <span class="btn-text">Je suis prêt !</span>
+          <span class="btn-progress"></span>
+        </button>
+
+        <!-- Effet 2 : Maintenir pour confirmer (Quitter) -->
+        <button id="btn-wait-leave" class="btn btn-hold mt-12">
+          <span class="hold-fill"></span>
+          <span class="btn-text">Maintenir pour quitter</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ÉCRAN 3 : JEU (#screen-game) ================= -->
+  <section id="screen-game" class="screen screen-full">
+    <!-- Bandeau supérieur -->
+    <header class="game-topbar">
+      <div class="topbar-left">
+        <span id="game-role-badge" class="role-badge">🐱 Chat</span>
+        <span id="game-phase" class="phase-label">Cachette</span>
+      </div>
+      <div id="game-timer" class="game-timer">03:00</div>
+      <div class="topbar-right">
+        <button id="btn-game-menu" class="icon-btn" title="Menu">⋯</button>
+        <button id="btn-game-leave" class="icon-btn danger" title="Maintenir pour quitter">
+          <span class="hold-fill-round"></span>
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- Bannière d'alerte hors zone GPS (#ooz-banner) -->
+    <div id="ooz-banner" class="ooz-banner hidden">
+      ⚠️ Hors de la zone GPS ! Reviens vite dans le cercle.
+    </div>
+
+    <!-- Conteneur des onglets -->
+    <main class="game-content">
+      <!-- Onglet 1 : Carte (#tab-map) -->
+      <div id="tab-map" class="tab-panel active">
+        <div id="map" class="map-container"></div>
+        <!-- Effet 5 : Chargement qui passe le relais -->
+        <div id="map-relay" class="relay-overlay hidden">
+          <div class="relay-shimmer"></div>
+        </div>
+        <button id="btn-recenter" class="fab-recenter btn-magnetic" title="Recentrer">
+          <span class="btn-text">🎯</span>
+        </button>
+      </div>
+
+      <!-- Onglet 2 : Défis (#tab-challenges) -->
+      <div id="tab-challenges" class="tab-panel scroll-panel">
+        <div class="container">
+          <div id="cat-challenge-form" class="card">
+            <h3>Envoyer un défi</h3>
+            <label class="field-label mt-12" for="challenge-text">Description du défi</label>
+            <textarea id="challenge-text" class="input" rows="2" placeholder="Ex : Prends un selfie devant un arbre..."></textarea>
+            <div class="row-between mt-12">
+              <label class="field-label" for="challenge-pts">Récompense (pts)</label>
+              <input id="challenge-pts" class="input pts-input" type="number" min="5" step="5" value="10" />
+            </div>
+            <button id="btn-send-challenge" class="btn btn-primary btn-magnetic btn-morph mt-12">
+              <span class="btn-text">Envoyer le défi</span>
+              <span class="btn-progress"></span>
+            </button>
+          </div>
+
+          <div class="card mt-16">
+            <h3>Défis en cours</h3>
+            <div id="challenge-list" class="challenge-list mt-12">
+              <p class="muted">Aucun défi pour le moment.</p>
+            </div>
           </div>
         </div>
-
-        <div class="form-group">
-          <label>Pas du cercle (mètres)</label>
-          <input type="tel" id="in-circle-step" value="50" min="10" max="200" step="10" inputmode="numeric" pattern="[0-9]*">
-        </div>
-
-        <button id="btn-create" class="btn btn-primary">⚡ Créer une partie</button>
-        
-        <div class="divider"><span>OU REJOINDRE</span></div>
-
-        <div class="form-group">
-          <label>Code de salon (4 chiffres)</label>
-          <input type="tel" id="in-join-code" placeholder="1 2 3 4" maxlength="4" inputmode="numeric" pattern="[0-9]*" class="input-code">
-        </div>
-        <button id="btn-join" class="btn btn-secondary">🚀 Rejoindre la partie</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ÉCRAN SALLE D'ATTENTE -->
-  <div id="screen-wait" class="screen">
-    <div class="card">
-      <div class="header-with-quit">
-        <h3>Salon de jeu</h3>
-        <button id="btn-quit-wait" class="btn-quit">🚪 Quitter</button>
-      </div>
-      <p class="muted text-center">Partage ce code à 4 chiffres à ton ami :</p>
-      
-      <div id="wait-code" class="code-box">----</div>
-      
-      <div id="wait-players" class="players-list"></div>
-
-      <button id="btn-ready" class="btn btn-primary btn-pulse">Je suis prêt !</button>
-    </div>
-  </div>
-
-  <!-- ÉCRAN DE JEU -->
-  <div id="screen-game" class="screen">
-    <div class="game-header">
-      <span id="gt-role-chip" class="role-chip">---</span>
-      <div class="timer-wrapper">
-        <span id="gt-phase" class="muted-sm">---</span>
-        <span id="gt-timer" class="timer-display">00:00</span>
-      </div>
-      <button id="btn-quit-game" class="btn-quit-sm" title="Quitter la partie">🚪</button>
-    </div>
-
-    <!-- Bannière Zone GPS -->
-    <div id="ooz-banner" class="ooz-banner" style="display:none;">
-      <span id="ooz-text">---</span>
-    </div>
-
-    <!-- Overlay Temps de Cachette -->
-    <div id="hiding-overlay" class="hiding-overlay" style="display:none;">
-      <div class="card text-center glass-card">
-        <h2 id="hiding-label">La Souris se cache…</h2>
-        <p id="hiding-sub" class="muted"></p>
-        <div id="hiding-count" class="big-timer">00:00</div>
-      </div>
-    </div>
-
-    <!-- Contenu des Onglets -->
-    <div class="tab-content">
-      <div id="tab-map" class="tab active">
-        <div id="map"></div>
-        <button id="btn-recenter" class="btn-recenter">🎯</button>
       </div>
 
-      <div id="tab-challenges" class="tab">
-        <div id="chat-challenge-form" class="card challenge-form-card" style="display:none;">
-          <h4>⚡ Envoyer un défi à la Souris</h4>
-          <div class="form-group" style="margin-top:12px;">
-            <input type="text" id="ch-text" placeholder="Ex: Prends en photo une fleur rouge" autocomplete="off">
+      <!-- Onglet 3 : Capture (#tab-capture) -->
+      <div id="tab-capture" class="tab-panel scroll-panel">
+        <div class="container">
+          <div class="card center-card">
+            <div id="capture-icon" class="big-emoji">🎯</div>
+            <h2 id="capture-title">Zone de capture</h2>
+            <p id="capture-desc" class="muted mt-8">
+              Si tu as repéré et attrapé la Souris, maintiens le bouton ci-dessous.
+            </p>
+
+            <!-- Effet 2 : Maintenir pour confirmer -->
+            <button id="btn-capture-action" class="btn btn-danger btn-hold mt-16">
+              <span class="hold-fill"></span>
+              <span class="btn-text" id="capture-btn-text">Maintenir pour déclarer la capture</span>
+            </button>
+
+            <div id="capture-confirm-box" class="confirm-box hidden mt-16">
+              <p>Le Chat déclare t'avoir capturé !</p>
+              <button id="btn-confirm-capture" class="btn btn-danger btn-magnetic mt-12">
+                <span class="btn-text">Confirmer ma capture</span>
+              </button>
+            </div>
           </div>
-          <div class="form-group">
-            <input type="tel" id="ch-points" value="10" min="5" step="5" inputmode="numeric" pattern="[0-9]*" placeholder="Points de récompense">
-          </div>
-          <button id="btn-send-challenge" class="btn btn-primary btn-sm">Envoyer le défi</button>
         </div>
-        <div id="challenges-list" class="challenges-list"></div>
-        <div id="challenges-empty" class="muted text-center" style="margin-top: 40px;">Aucun défi en cours pour le moment.</div>
       </div>
+    </main>
 
-      <div id="tab-capture" class="tab">
-        <div class="card text-center capture-card">
-          <div class="capture-icon">🚨</div>
-          <h3 id="capture-title">Zone de Capture</h3>
-          <p id="capture-desc" class="muted" style="margin: 15px 0;"></p>
-          <button id="btn-declare-capture" class="btn btn-danger" style="display:none;">🐱 Chat : Déclarer la capture !</button>
-          <button id="btn-confirm-capture" class="btn btn-success" style="display:none;">🐭 Souris : Confirmer ma capture</button>
-        </div>
+    <!-- Superposition dédiée au temps de cachette (#hiding-overlay) -->
+    <div id="hiding-overlay" class="hiding-overlay hidden">
+      <div class="hiding-card">
+        <div class="big-emoji">🙈</div>
+        <h2>Temps de cachette</h2>
+        <p class="muted">Le Chat attend la fin du compte à rebours…</p>
+        <div id="hiding-countdown" class="countdown-big">03:00</div>
       </div>
     </div>
 
-    <!-- Navigation Basse Navbar -->
-    <div class="footer-tabs">
-      <button class="ft-btn active" data-tab="tab-map">
-        <span class="ft-icon">🗺️</span>
-        <span class="ft-label">Carte</span>
+    <!-- Effet 4 : L'onglet glissant (navigation basse à 3 onglets) -->
+    <nav class="bottom-nav" id="bottom-nav">
+      <div class="nav-indicator" id="nav-indicator"></div>
+      <button class="nav-tab active" data-tab="tab-map">
+        <span>🗺️</span><small>Carte</small>
       </button>
-      <button class="ft-btn" data-tab="tab-challenges">
-        <span class="ft-icon">🎯</span>
-        <span class="ft-label">Défis</span>
+      <button class="nav-tab" data-tab="tab-challenges">
+        <span>📸</span><small>Défis</small>
       </button>
-      <button class="ft-btn" data-tab="tab-capture">
-        <span class="ft-icon">🚨</span>
-        <span class="ft-label">Capture</span>
+      <button class="nav-tab" data-tab="tab-capture">
+        <span>🎯</span><small>Capture</small>
       </button>
-    </div>
-  </div>
+    </nav>
+  </section>
 
-  <!-- ÉCRAN RÉVISION DES DÉFIS PHOTO -->
-  <div id="screen-review" class="screen">
-    <div class="card">
-      <h3 id="review-title" class="text-center">Validation des défis</h3>
-      <div id="review-gallery" class="gallery-grid"></div>
-      <div id="review-empty" class="muted text-center" style="margin-top: 20px;">Aucune photo à valider.</div>
-      <button id="btn-finish-review" class="btn btn-primary" style="display:none; margin-top:20px;">Afficher le résultat final</button>
+  <!-- ================= ÉCRAN 4 : RÉVISION PHOTOS (#screen-review) ================= -->
+  <section id="screen-review" class="screen">
+    <div class="container">
+      <div class="card">
+        <h2>Révision des défis photo</h2>
+        <p class="muted mt-8">Valide les preuves envoyées avant d'afficher le classement final.</p>
+        <div id="review-gallery" class="review-gallery mt-16"></div>
+        <button id="btn-show-results" class="btn btn-primary btn-magnetic btn-morph mt-16">
+          <span class="btn-text">Afficher le résultat final</span>
+          <span class="btn-progress"></span>
+        </button>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <!-- ÉCRAN FIN DE PARTIE -->
-  <div id="screen-end" class="screen">
-    <div class="card text-center">
-      <div class="trophy">🏆</div>
-      <h2>Partie Terminée !</h2>
-      <p style="margin-top: 10px;">Temps de survie de la Souris :</p>
-      <div id="end-survival" class="survival-timer">00:00</div>
-      <hr class="separator">
-      <h4 style="margin-bottom: 12px;">Scores Globaux</h4>
-      <div id="end-scores"></div>
-      <button id="btn-new-game" class="btn btn-primary" style="margin-top:20px;">Retour au menu</button>
+  <!-- ================= ÉCRAN 5 : FIN DE PARTIE (#screen-end) ================= -->
+  <section id="screen-end" class="screen">
+    <div class="container">
+      <div class="card center-card">
+        <div class="big-emoji">🏆</div>
+        <h2>Partie terminée !</h2>
+        <div class="stat-box mt-16">
+          <span class="field-label">Temps de survie de la Souris</span>
+          <div id="end-survival" class="survival-time">00:00</div>
+        </div>
+        <div id="end-scores" class="scores-list mt-16"></div>
+        <button id="btn-back-home" class="btn btn-primary btn-magnetic mt-16">
+          <span class="btn-text">Retour au menu</span>
+        </button>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
