@@ -4,24 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Cache-Cache Draveil</title>
-  <!-- Leaflet 1.9.4 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- Styles -->
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Toast notification -->
   <div id="toast" class="toast" aria-live="polite"></div>
 
-  <!-- Menu contextuel (Effet 7 : le menu qui sait d'où il vient) -->
+  <!-- Effet 7 : Menu contextuel toggle -->
   <div id="origin-menu" class="origin-menu hidden" role="menu">
     <button class="origin-menu-item" id="menu-copy-code">📋 Copier le code</button>
-    <button class="origin-menu-item" id="menu-toggle-gps">📡 Simuler hors zone GPS</button>
+    <button class="origin-menu-item" id="menu-bw">🌗 Mode noir et blanc</button>
+    <button class="origin-menu-item" id="menu-request-leave">🚪 Demander à quitter (2/2)</button>
     <button class="origin-menu-item danger" id="menu-force-end">🏁 Terminer la partie</button>
   </div>
 
-  <!-- ================= ÉCRAN 1 : ACCUEIL (#screen-home) ================= -->
+  <!-- ÉCRAN 1 : ACCUEIL -->
   <section id="screen-home" class="screen active">
     <div class="container">
       <header class="app-header">
@@ -35,7 +33,7 @@
         <input id="input-name" class="input" type="text" maxlength="15" placeholder="Ex : Léo, Maya..." />
 
         <div class="row-between mt-16">
-          <span class="field-label">Couleur du marqueur</span>
+          <span class="field-label">Couleur du marqueur & cercle</span>
           <div class="color-picker" id="color-picker">
             <button class="color-dot active" data-color="#ef4444" style="background:#ef4444"></button>
             <button class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
@@ -45,7 +43,7 @@
           </div>
         </div>
 
-        <!-- Effet 1 : L'interrupteur écrasé (Chat / Souris) -->
+        <!-- Effet 1 : Interrupteur écrasé -->
         <div class="mt-16">
           <span class="field-label">Choisis ton rôle</span>
           <div class="squash-switch" id="role-switch" role="switch" aria-checked="false">
@@ -55,7 +53,6 @@
           </div>
         </div>
 
-        <!-- Configuration de partie -->
         <div class="config-grid mt-16">
           <div class="config-item">
             <label for="cfg-hide">Cachette (min)</label>
@@ -73,7 +70,6 @@
 
         <p id="home-error" class="error-msg hidden"></p>
 
-        <!-- Effet 3 : Le bouton magnétique + Effet 6 : Bouton qui devient une barre -->
         <button id="btn-create" class="btn btn-primary btn-magnetic btn-morph mt-16">
           <span class="btn-text">Créer un salon</span>
           <span class="btn-progress"></span>
@@ -91,7 +87,7 @@
     </div>
   </section>
 
-  <!-- ================= ÉCRAN 2 : SALLE D'ATTENTE (#screen-wait) ================= -->
+  <!-- ÉCRAN 2 : SALLE D'ATTENTE -->
   <section id="screen-wait" class="screen">
     <div class="container">
       <div class="card">
@@ -106,26 +102,24 @@
         <div class="mt-16">
           <span class="field-label">Joueurs connectés</span>
           <ul id="player-list" class="player-list"></ul>
+          <p id="wait-status" class="muted mt-8">En attente que tous les joueurs soient prêts…</p>
         </div>
 
-        <!-- Effet 6 : Bouton qui devient une barre -->
         <button id="btn-ready" class="btn btn-primary btn-magnetic btn-morph mt-16">
           <span class="btn-text">Je suis prêt !</span>
           <span class="btn-progress"></span>
         </button>
 
-        <!-- Effet 2 : Maintenir pour confirmer (Quitter) -->
         <button id="btn-wait-leave" class="btn btn-hold mt-12">
           <span class="hold-fill"></span>
-          <span class="btn-text">Maintenir pour quitter</span>
+          <span class="btn-text">Maintenir pour quitter le salon</span>
         </button>
       </div>
     </div>
   </section>
 
-  <!-- ================= ÉCRAN 3 : JEU (#screen-game) ================= -->
+  <!-- ÉCRAN 3 : JEU -->
   <section id="screen-game" class="screen screen-full">
-    <!-- Bandeau supérieur -->
     <header class="game-topbar">
       <div class="topbar-left">
         <span id="game-role-badge" class="role-badge">🐱 Chat</span>
@@ -134,24 +128,18 @@
       <div id="game-timer" class="game-timer">03:00</div>
       <div class="topbar-right">
         <button id="btn-game-menu" class="icon-btn" title="Menu">⋯</button>
-        <button id="btn-game-leave" class="icon-btn danger" title="Maintenir pour quitter">
-          <span class="hold-fill-round"></span>
-          ✕
-        </button>
       </div>
     </header>
 
-    <!-- Bannière d'alerte hors zone GPS (#ooz-banner) -->
-    <div id="ooz-banner" class="ooz-banner hidden">
-      ⚠️ Hors de la zone GPS ! Reviens vite dans le cercle.
+    <!-- Bandeau de vote pour quitter à 2 -->
+    <div id="leave-vote-banner" class="vote-banner hidden">
+      <span id="leave-vote-text">Demande de départ en cours…</span>
+      <button id="btn-accept-leave" class="btn-mini">Accepter</button>
     </div>
 
-    <!-- Conteneur des onglets -->
     <main class="game-content">
-      <!-- Onglet 1 : Carte (#tab-map) -->
       <div id="tab-map" class="tab-panel active">
         <div id="map" class="map-container"></div>
-        <!-- Effet 5 : Chargement qui passe le relais -->
         <div id="map-relay" class="relay-overlay hidden">
           <div class="relay-shimmer"></div>
         </div>
@@ -160,7 +148,6 @@
         </button>
       </div>
 
-      <!-- Onglet 2 : Défis (#tab-challenges) -->
       <div id="tab-challenges" class="tab-panel scroll-panel">
         <div class="container">
           <div id="cat-challenge-form" class="card">
@@ -186,26 +173,24 @@
         </div>
       </div>
 
-      <!-- Onglet 3 : Capture (#tab-capture) -->
       <div id="tab-capture" class="tab-panel scroll-panel">
         <div class="container">
           <div class="card center-card">
             <div id="capture-icon" class="big-emoji">🎯</div>
             <h2 id="capture-title">Zone de capture</h2>
             <p id="capture-desc" class="muted mt-8">
-              Si tu as repéré et attrapé la Souris, maintiens le bouton ci-dessous.
+              Maintiens le bouton pour déclarer la capture. L'autre joueur devra confirmer.
             </p>
 
-            <!-- Effet 2 : Maintenir pour confirmer -->
-            <button id="btn-capture-action" class="btn btn-danger btn-hold mt-16">
+            <button id="btn-capture-action" class="btn btn-danger btn-hold btn-hold-contrast mt-16">
               <span class="hold-fill"></span>
               <span class="btn-text" id="capture-btn-text">Maintenir pour déclarer la capture</span>
             </button>
 
             <div id="capture-confirm-box" class="confirm-box hidden mt-16">
-              <p>Le Chat déclare t'avoir capturé !</p>
-              <button id="btn-confirm-capture" class="btn btn-danger btn-magnetic mt-12">
-                <span class="btn-text">Confirmer ma capture</span>
+              <p id="capture-status-msg">L'autre joueur a déclaré une capture !</p>
+              <button id="btn-confirm-capture" class="btn btn-primary btn-magnetic mt-12">
+                <span class="btn-text">Confirmer la capture</span>
               </button>
             </div>
           </div>
@@ -213,7 +198,6 @@
       </div>
     </main>
 
-    <!-- Superposition dédiée au temps de cachette (#hiding-overlay) -->
     <div id="hiding-overlay" class="hiding-overlay hidden">
       <div class="hiding-card">
         <div class="big-emoji">🙈</div>
@@ -223,7 +207,6 @@
       </div>
     </div>
 
-    <!-- Effet 4 : L'onglet glissant (navigation basse à 3 onglets) -->
     <nav class="bottom-nav" id="bottom-nav">
       <div class="nav-indicator" id="nav-indicator"></div>
       <button class="nav-tab active" data-tab="tab-map">
@@ -238,7 +221,7 @@
     </nav>
   </section>
 
-  <!-- ================= ÉCRAN 4 : RÉVISION PHOTOS (#screen-review) ================= -->
+  <!-- ÉCRAN 4 : RÉVISION PHOTOS -->
   <section id="screen-review" class="screen">
     <div class="container">
       <div class="card">
@@ -253,7 +236,7 @@
     </div>
   </section>
 
-  <!-- ================= ÉCRAN 5 : FIN DE PARTIE (#screen-end) ================= -->
+  <!-- ÉCRAN 5 : FIN DE PARTIE -->
   <section id="screen-end" class="screen">
     <div class="container">
       <div class="card center-card">
